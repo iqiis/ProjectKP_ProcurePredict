@@ -1,0 +1,7 @@
+/* Custom styles for ProcurePredict */
+body {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+}
+.transition-all-custom {
+    transition: all 0.25s ease-in-out;
+}

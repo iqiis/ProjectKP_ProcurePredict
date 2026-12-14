@@ -1,0 +1,163 @@
+<!-- MODUL 2: ANALISIS EKSPLORATIF (EDA) -->
+<div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+    <div>
+        <span class="bg-indigo-50 text-indigo-700 text-xs font-semibold px-3 py-1 rounded-full uppercase tracking-wider">Modul 2: Exploratory Data Analysis (EDA)</span>
+        <h3 class="text-xl font-bold text-slate-800 mt-1">Eksplorasi Pola Pengadaan, Distribusi Anggaran & Metode</h3>
+        <p id="eda-source-desc" class="text-slate-500 text-sm mt-0.5">Menampilkan agregasi data CSV aktif dari Modul 1.</p>
+    </div>
+    <button class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl text-xs font-semibold transition shadow flex items-center gap-2" onclick="sendDataToMLModule()">
+        Kirim ke Prediksi Risiko ML <i class="fa-solid fa-arrow-right"></i>
+    </button>
+</div>
+
+<!-- Metric Cards EDA -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <p class="text-xs text-slate-500 font-medium">Total Pagu Terdaftar</p>
+        <h4 id="eda-total-pagu" class="text-2xl font-extrabold text-slate-800 mt-1">Rp 0</h4>
+    </div>
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <p class="text-xs text-slate-500 font-medium">Realisasi / Kontrak</p>
+        <h4 id="eda-total-kontrak" class="text-2xl font-extrabold text-blue-600 mt-1">Rp 0</h4>
+    </div>
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <p class="text-xs text-slate-500 font-medium">Selisih / Efisiensi</p>
+        <h4 id="eda-efisiensi" class="text-2xl font-extrabold text-emerald-600 mt-1">Rp 0</h4>
+    </div>
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <p class="text-xs text-slate-500 font-medium">Paket Beranomali / Outlier</p>
+        <h4 id="eda-outlier" class="text-2xl font-extrabold text-amber-600 mt-1">0 Paket</h4>
+    </div>
+</div>
+
+<!-- Charts Grid EDA -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm lg:col-span-2 flex flex-col">
+        <div class="flex justify-between items-center mb-4">
+            <h4 class="font-bold text-slate-800 text-sm">Tren Bulanan Pagu vs Realisasi / Kontrak (Miliar Rp)</h4>
+            <span id="eda-chart-badge" class="text-xs text-slate-400">Menunggu Data CSV</span>
+        </div>
+        <div class="flex-1 relative min-h-[300px]">
+            <canvas id="trendChart"></canvas>
+        </div>
+    </div>
+    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col">
+        <h4 class="font-bold text-slate-800 text-sm mb-4">Proporsi Metode Pengadaan</h4>
+        <div class="flex-1 relative min-h-[260px] flex items-center justify-center">
+            <canvas id="donutMethodChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<script>
+window.updateEDAModule = function() {
+    const state = window.ProcurePredictState;
+    const records = state.records || [];
+
+    let totalPagu = 0;
+    let totalKontrak = 0;
+    const monthlyPagu = new Array(12).fill(0);
+    const monthlyKontrak = new Array(12).fill(0);
+    const methodCounts = {};
+
+    records.forEach((r, idx) => {
+        totalPagu += r.pagu;
+        totalKontrak += r.kontrak;
+
+        // Ekstrak bulan jika ada tanggal valid, jika tidak distribusikan merata agar tetap terlihat
+        let monthIdx = idx % 12;
+        if (r.tanggal) {
+            const matchIso = r.tanggal.match(/\d{4}[-/](\d{1,2})[-/]\d{1,2}/);
+            const matchMonth = r.tanggal.match(/^(\d{1,2})$/);
+            if (matchIso) {
+                const m = parseInt(matchIso[1], 10) - 1;
+                if (m >= 0 && m < 12) monthIdx = m;
+            } else if (matchMonth) {
+                const m = parseInt(matchMonth[1], 10) - 1;
+                if (m >= 0 && m < 12) monthIdx = m;
+            }
+        }
+        monthlyPagu[monthIdx] += r.pagu / 1e9;
+        monthlyKontrak[monthIdx] += r.kontrak / 1e9;
+
+        const mName = (r.metode || "Tidak Tercatat").trim();
+        methodCounts[mName] = (methodCounts[mName] || 0) + 1;
+    });
+
+    const efisiensi = totalPagu - totalKontrak;
+    document.getElementById('eda-total-pagu').innerText = formatRupiahCompact(totalPagu);
+    document.getElementById('eda-total-kontrak').innerText = formatRupiahCompact(totalKontrak);
+    document.getElementById('eda-efisiensi').innerText = formatRupiahCompact(efisiensi);
+    document.getElementById('eda-outlier').innerText = `${state.anomalyRows || 0} Paket`;
+
+    if (records.length > 0) {
+        document.getElementById('eda-source-desc').innerText = `Agregasi langsung dari ${records.length} baris data pada file ${state.fileName}.`;
+        document.getElementById('eda-chart-badge').innerText = `Data Aktual (${records.length} Paket)`;
+    } else {
+        document.getElementById('eda-source-desc').innerText = "Belum ada data CSV dimuat. Unggah file di Modul 1 untuk melihat data aktual.";
+        document.getElementById('eda-chart-badge').innerText = "Kosong (0 Data)";
+    }
+
+    const monthLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const ctxTrend = document.getElementById('trendChart');
+    if (ctxTrend) {
+        if (state.edaCharts.trend) state.edaCharts.trend.destroy();
+        state.edaCharts.trend = new Chart(ctxTrend.getContext('2d'), {
+            type: 'line',
+            data: {
+                labels: monthLabels,
+                datasets: [
+                    {
+                        label: 'Pagu Anggaran (Miliar Rp)',
+                        data: monthlyPagu.map(v => Number(v.toFixed(2))),
+                        borderColor: '#1e40af',
+                        backgroundColor: 'rgba(30, 64, 175, 0.08)',
+                        fill: true,
+                        tension: 0.3
+                    },
+                    {
+                        label: 'Realisasi / Kontrak (Miliar Rp)',
+                        data: monthlyKontrak.map(v => Number(v.toFixed(2))),
+                        borderColor: '#3b82f6',
+                        borderDash: [5, 5],
+                        tension: 0.3
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom' } }
+            }
+        });
+    }
+
+    const methodKeys = Object.keys(methodCounts);
+    const donutLabels = methodKeys.length > 0
+        ? methodKeys.map(k => `${k} (${((methodCounts[k] / records.length) * 100).toFixed(0)}%)`)
+        : ['Belum Ada Data'];
+    const donutData = methodKeys.length > 0
+        ? methodKeys.map(k => methodCounts[k])
+        : [1];
+
+    const ctxDonut = document.getElementById('donutMethodChart');
+    if (ctxDonut) {
+        if (state.edaCharts.donut) state.edaCharts.donut.destroy();
+        state.edaCharts.donut = new Chart(ctxDonut.getContext('2d'), {
+            type: 'doughnut',
+            data: {
+                labels: donutLabels,
+                datasets: [{
+                    data: donutData,
+                    backgroundColor: ['#1e40af', '#3b82f6', '#60a5fa', '#93c5fd', '#10b981', '#f59e0b']
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
+            }
+        });
+    }
+};
+</script>

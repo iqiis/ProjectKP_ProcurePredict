@@ -1,0 +1,393 @@
+<!-- MODUL 3: PREDIKSI RISIKO ML, XAI & WATCHLIST -->
+<div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+    <div>
+        <div class="flex items-center gap-2 flex-wrap">
+            <span class="bg-blue-600 text-white text-xs font-semibold px-3 py-1 rounded-full uppercase tracking-wider">Modul 3: Predictive Decision Making & XAI</span>
+            <span class="text-xs bg-slate-100 text-slate-600 px-2.5 py-1 rounded-lg font-mono">Domain-Grounded Risk Scoring v3.6</span>
+        </div>
+        <h3 class="text-xl font-bold text-slate-800 mt-2">Klasifikasi Risiko, Penjelasan XAI & Daftar Paket Berisiko Tinggi</h3>
+        <p class="text-slate-500 text-sm mt-0.5" id="ml-source-info">Menunggu data aktif dari Modul 1 & Modul 2.</p>
+    </div>
+    <button onclick="switchTab('eda')" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-xl font-semibold transition">
+        &larr; Kembali ke Analisis EDA
+    </button>
+</div>
+
+<!-- Distribusi Kelas Risiko Real-Time dari Dataset Aktif -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <div class="bg-white p-5 rounded-2xl border border-red-200 shadow-sm">
+        <p class="text-xs text-red-600 font-semibold uppercase">Risiko Tinggi (Skor &ge; 0.70)</p>
+        <h4 id="ml-count-high" class="text-3xl font-extrabold text-red-600 mt-1">0 Paket</h4>
+        <p class="text-[11px] text-slate-400 mt-1">Prioritas review / audit pengadaan</p>
+    </div>
+    <div class="bg-white p-5 rounded-2xl border border-amber-200 shadow-sm">
+        <p class="text-xs text-amber-600 font-semibold uppercase">Risiko Sedang (Skor 0.40 - 0.69)</p>
+        <h4 id="ml-count-med" class="text-3xl font-extrabold text-amber-600 mt-1">0 Paket</h4>
+        <p class="text-[11px] text-slate-400 mt-1">Perlu pemantauan kewajaran harga/peserta</p>
+    </div>
+    <div class="bg-white p-5 rounded-2xl border border-emerald-200 shadow-sm">
+        <p class="text-xs text-emerald-600 font-semibold uppercase">Risiko Rendah (Skor &lt; 0.40)</p>
+        <h4 id="ml-count-low" class="text-3xl font-extrabold text-emerald-600 mt-1">0 Paket</h4>
+        <p class="text-[11px] text-slate-400 mt-1">Dalam ambang kewajaran regulasi</p>
+    </div>
+</div>
+
+<!-- XAI: Global Feature Importance (Dinamis dari CSV Aktif) + Card Hasil Prediksi Otomatis -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Global Feature Importance -->
+    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+        <div>
+            <h4 class="font-bold text-slate-800 text-sm mb-1">Proporsi Pemicu Risiko (Dataset Aktif)</h4>
+            <p id="xai-global-desc" class="text-xs text-slate-500 mb-4">Dihitung dinamis dari frekuensi faktor risiko pada file CSV yang sedang dianalisis.</p>
+            <div class="relative min-h-[230px]">
+                <canvas id="xaiImportanceChart"></canvas>
+            </div>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-3 pt-2 border-t border-slate-100">
+            Persentase menunjukkan proporsi kemunculan tiap indikator risiko pada dataset aktif (bukan re-training model di browser).
+        </p>
+    </div>
+
+    <!-- Card Hasil Prediksi & Penjelasan Faktor Risiko Otomatis -->
+    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm lg:col-span-2 flex flex-col justify-between">
+        <div>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <div>
+                    <h4 class="font-bold text-slate-800 text-sm">Local Explanation (Paket Skor Tertinggi dari CSV)</h4>
+                    <p class="text-xs text-slate-500">Menampilkan hasil prediksi otomatis untuk paket dengan skor risiko tertinggi pada dataset aktif (atau klik baris watchlist di bawah).</p>
+                </div>
+                <span class="text-xs bg-blue-50 text-blue-700 font-semibold px-3 py-1 rounded-lg self-start">XAI Otomatis</span>
+            </div>
+
+            <div class="bg-slate-900 text-white p-5 rounded-2xl border border-slate-800">
+                <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+                    <div>
+                        <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold block">Paket Teratas / Terpilih</span>
+                        <span id="xai-pkg-title" class="text-sm font-bold text-white">-</span>
+                    </div>
+                    <span id="xai-pkg-badge" class="bg-slate-700 text-slate-200 text-xs font-bold px-3 py-1 rounded-lg">MENUNGGU DATA</span>
+                </div>
+
+                <div class="flex flex-wrap items-baseline gap-4 my-2">
+                    <h3 id="xai-pkg-score" class="text-4xl font-black text-slate-300 tracking-tight">0.0%</h3>
+                    <span id="xai-pkg-meta" class="text-xs text-slate-400">Pagu: Rp 0 | Kontrak: Rp 0 | Peserta: -</span>
+                </div>
+
+                <div class="mt-3">
+                    <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold mb-1.5">Faktor Pemicu & Audit Regulasi</p>
+                    <ul id="xai-pkg-factors" class="space-y-1.5 text-xs text-slate-300">
+                        <li class="text-slate-400">Unggah berkas CSV di Modul 1 lalu kirim ke Modul 3 untuk melihat hasil prediksi paket.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-400">
+            <span>Catatan: Skor & faktor lokal dihitung langsung dari kolom pagu, kontrak/realisasi, jumlah peserta, metode pemilihan, dan aturan regulasi pada file CSV aktif.</span>
+        </div>
+    </div>
+</div>
+
+<!-- Top High-Risk Watchlist Table -->
+<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 bg-slate-50">
+        <div>
+            <h4 class="font-bold text-slate-800">Daftar Paket Berisiko Tinggi (High-Risk Watchlist, Skor &ge; 0.70)</h4>
+            <p class="text-xs text-slate-500">Diurutkan berdasarkan skor risiko tertinggi; klik baris untuk melihat detail prediksi paket tersebut</p>
+        </div>
+        <button onclick="exportHighRiskCSV()" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-xl text-xs font-semibold transition">
+            <i class="fa-solid fa-file-export mr-1"></i> Ekspor Watchlist CSV
+        </button>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+            <thead class="bg-slate-100 text-slate-600 font-semibold uppercase">
+                <tr>
+                    <th class="px-4 py-3">Kode</th>
+                    <th class="px-4 py-3">Nama Paket</th>
+                    <th class="px-4 py-3">Pagu</th>
+                    <th class="px-4 py-3">Kontrak (% Pagu)</th>
+                    <th class="px-4 py-3">Peserta</th>
+                    <th class="px-4 py-3">Skor Risiko</th>
+                    <th class="px-4 py-3">Faktor Pemicu Utama</th>
+                </tr>
+            </thead>
+            <tbody id="watchlistTableBody" class="divide-y divide-slate-200 text-slate-700">
+                <tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Belum ada data CSV yang dianalisis.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+function buildLocalFactorsForRecord(item) {
+    const factors = [];
+    const pct = (item.ratio * 100).toFixed(1);
+
+    if (item.pagu > 0 && item.kontrak > item.pagu) {
+        factors.push(`<li class="text-red-300">&bull; Over-budget: nilai kontrak melebihi pagu anggaran (rasio ${pct}%)</li>`);
+    } else if (item.ratio > 0.98) {
+        factors.push(`<li class="text-red-300">&bull; Rasio kontrak/pagu ${pct}% (&gt;98% — indikasi price clustering / penawaran mepet pagu)</li>`);
+    } else if (item.ratio > 0 && item.ratio < 0.80) {
+        factors.push(`<li class="text-amber-300">&bull; Rasio kontrak/pagu ${pct}% (&lt;80% — penawaran rendah / perlu verifikasi kewajaran harga)</li>`);
+    } else if (item.ratio > 0) {
+        factors.push(`<li class="text-emerald-300">&bull; Rasio kontrak/pagu ${pct}% berada pada rentang wajar</li>`);
+    } else {
+        factors.push(`<li class="text-slate-400">&bull; Nilai kontrak/realisasi belum tercatat pada baris CSV ini</li>`);
+    }
+
+    if (item.bidders <= 1) {
+        factors.push(`<li class="text-red-300">&bull; Jumlah peserta ${item.bidders} (peserta tunggal / kompetisi terbatas)</li>`);
+    } else if (item.bidders === 2) {
+        factors.push(`<li class="text-amber-300">&bull; Jumlah peserta ${item.bidders} (kompetisi terbatas di bawah 3 peserta)</li>`);
+    } else {
+        factors.push(`<li class="text-emerald-300">&bull; Jumlah peserta ${item.bidders} memenuhi kompetisi sehat</li>`);
+    }
+
+    if (String(item.metode || "").toLowerCase().includes("penunjukan langsung")) {
+        factors.push(`<li class="text-amber-300">&bull; Metode pemilihan menggunakan Penunjukan Langsung</li>`);
+    } else if (item.metode) {
+        factors.push(`<li class="text-slate-300">&bull; Metode pemilihan: ${item.metode}</li>`);
+    }
+
+    if (item.flags && item.flags.length > 0) {
+        item.flags.forEach(fl => {
+            factors.push(`<li class="text-red-300">&bull; Flag Regulasi: ${fl}</li>`);
+        });
+    }
+
+    return factors;
+}
+
+function computeDynamicFactorShares(records) {
+    if (!records || records.length === 0) {
+        return [0, 0, 0, 0];
+    }
+
+    let ratioHits = 0;
+    let bidderHits = 0;
+    let regHits = 0;
+    let methodHits = 0;
+
+    records.forEach(r => {
+        if (r.ratio > 0.98 || (r.ratio > 0 && r.ratio < 0.80)) {
+            ratioHits++;
+        }
+        if (r.bidders <= 2) {
+            bidderHits++;
+        }
+        if (r.flags && r.flags.length > 0) {
+            regHits++;
+        }
+        const m = String(r.metode || "").toLowerCase();
+        if (m.includes("penunjukan langsung") || m.includes("pengadaan langsung")) {
+            methodHits++;
+        }
+    });
+
+    const totalHits = ratioHits + bidderHits + regHits + methodHits;
+    if (totalHits === 0) {
+        return [0, 0, 0, 0];
+    }
+
+    return [
+        Number(((ratioHits / totalHits) * 100).toFixed(1)),
+        Number(((bidderHits / totalHits) * 100).toFixed(1)),
+        Number(((regHits / totalHits) * 100).toFixed(1)),
+        Number(((methodHits / totalHits) * 100).toFixed(1))
+    ];
+}
+
+window.renderLocalExplanationByIndex = function(recordIdxStr) {
+    const records = window.ProcurePredictState.records || [];
+    const titleEl = document.getElementById('xai-pkg-title');
+    const badgeEl = document.getElementById('xai-pkg-badge');
+    const scoreEl = document.getElementById('xai-pkg-score');
+    const metaEl = document.getElementById('xai-pkg-meta');
+    const listEl = document.getElementById('xai-pkg-factors');
+
+    if (records.length === 0 || recordIdxStr === "" || recordIdxStr === undefined || recordIdxStr === null) {
+        if (titleEl) titleEl.innerText = "-";
+        if (badgeEl) {
+            badgeEl.className = "bg-slate-700 text-slate-200 text-xs font-bold px-3 py-1 rounded-lg";
+            badgeEl.innerText = "MENUNGGU DATA";
+        }
+        if (scoreEl) {
+            scoreEl.className = "text-4xl font-black text-slate-300 tracking-tight";
+            scoreEl.innerText = "0.0%";
+        }
+        if (metaEl) metaEl.innerText = "Pagu: Rp 0 | Kontrak: Rp 0 | Peserta: -";
+        if (listEl) listEl.innerHTML = `<li class="text-slate-400">Unggah berkas CSV di Modul 1 lalu kirim ke Modul 3 untuk melihat hasil prediksi paket.</li>`;
+        return;
+    }
+
+    const idx = parseInt(recordIdxStr, 10);
+    const item = records[idx] || records[0];
+    if (!item) return;
+
+    const pct = (item.riskScore * 100).toFixed(1);
+    const pctPagu = item.pagu > 0 ? ((item.kontrak / item.pagu) * 100).toFixed(1) + "%" : "-";
+
+    if (titleEl) titleEl.innerText = `[${item.kode}] ${item.nama}`;
+    if (scoreEl) scoreEl.innerText = `${pct}%`;
+    if (metaEl) {
+        metaEl.innerText = `Pagu: ${formatRupiahCompact(item.pagu)} | Kontrak: ${formatRupiahCompact(item.kontrak)} (${pctPagu}) | Peserta: ${item.bidders}`;
+    }
+
+    if (badgeEl && scoreEl) {
+        if (item.riskScore >= 0.70) {
+            badgeEl.className = "bg-red-600 text-white text-xs font-bold px-3 py-1 rounded-lg";
+            badgeEl.innerText = `RISIKO TINGGI (${pct}%)`;
+            scoreEl.className = "text-4xl font-black text-red-500 tracking-tight";
+        } else if (item.riskScore >= 0.40) {
+            badgeEl.className = "bg-amber-500 text-white text-xs font-bold px-3 py-1 rounded-lg";
+            badgeEl.innerText = `RISIKO SEDANG (${pct}%)`;
+            scoreEl.className = "text-4xl font-black text-amber-400 tracking-tight";
+        } else {
+            badgeEl.className = "bg-emerald-600 text-white text-xs font-bold px-3 py-1 rounded-lg";
+            badgeEl.innerText = `RISIKO RENDAH (${pct}%)`;
+            scoreEl.className = "text-4xl font-black text-emerald-400 tracking-tight";
+        }
+    }
+
+    if (listEl) {
+        listEl.innerHTML = buildLocalFactorsForRecord(item).join('');
+    }
+};
+
+window.updateMLModule = function() {
+    const state = window.ProcurePredictState;
+    const records = state.records || [];
+
+    let highCount = 0;
+    let medCount = 0;
+    let lowCount = 0;
+
+    records.forEach(r => {
+        if (r.riskScore >= 0.70) highCount++;
+        else if (r.riskScore >= 0.40) medCount++;
+        else lowCount++;
+    });
+
+    const elHigh = document.getElementById('ml-count-high');
+    const elMed = document.getElementById('ml-count-med');
+    const elLow = document.getElementById('ml-count-low');
+    if (elHigh) elHigh.innerText = `${highCount} Paket`;
+    if (elMed) elMed.innerText = `${medCount} Paket`;
+    if (elLow) elLow.innerText = `${lowCount} Paket`;
+
+    const elSource = document.getElementById('ml-source-info');
+    const elGlobalDesc = document.getElementById('xai-global-desc');
+
+    if (records.length > 0) {
+        if (elSource) elSource.innerText = `Menganalisis ${records.length} baris data aktif dari file ${state.fileName} (${highCount} berisiko tinggi).`;
+        if (elGlobalDesc) elGlobalDesc.innerText = `Proporsi pemicu pada ${records.length} paket di file ${state.fileName}.`;
+        const topItem = records
+            .map((r, i) => ({ r, i }))
+            .sort((a, b) => b.r.riskScore - a.r.riskScore)[0];
+        window.renderLocalExplanationByIndex(topItem ? topItem.i : 0);
+    } else {
+        if (elSource) elSource.innerText = "Belum ada data CSV dimuat. Unggah data di Modul 1 terlebih dahulu.";
+        if (elGlobalDesc) elGlobalDesc.innerText = "Dihitung dinamis dari frekuensi faktor risiko pada file CSV yang sedang dianalisis.";
+        window.renderLocalExplanationByIndex("");
+    }
+
+    const shares = computeDynamicFactorShares(records);
+    const maxVal = Math.max(20, Math.ceil(Math.max(...shares, 0) / 10) * 10 + 10);
+
+    const ctxImp = document.getElementById('xaiImportanceChart');
+    if (ctxImp && typeof Chart !== 'undefined') {
+        if (state.edaCharts.xaiImportance) state.edaCharts.xaiImportance.destroy();
+        state.edaCharts.xaiImportance = new Chart(ctxImp.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: ['Rasio Kontrak/Pagu', 'Jumlah Peserta', 'Flag Regulasi', 'Metode Pengadaan'],
+                datasets: [{
+                    label: 'Proporsi Pemicu (%)',
+                    data: shares,
+                    backgroundColor: ['#1e40af', '#2563eb', '#60a5fa', '#93c5fd'],
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: {
+                        min: 0,
+                        max: maxVal,
+                        ticks: {
+                            callback: function(value) { return value + '%'; }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    const highRiskRows = records
+        .map((r, originalIdx) => ({ r, originalIdx }))
+        .filter(({ r }) => r.riskScore >= 0.70)
+        .sort((a, b) => b.r.riskScore - a.r.riskScore);
+
+    const tbody = document.getElementById('watchlistTableBody');
+    if (tbody) {
+        if (highRiskRows.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">${records.length > 0 ? 'Tidak ada paket dengan skor risiko >= 0.70 pada dataset ini.' : 'Belum ada data CSV yang dianalisis.'}</td></tr>`;
+        } else {
+            tbody.innerHTML = highRiskRows.map(({ r: item, originalIdx }) => {
+                const pctPagu = item.pagu > 0 ? ((item.kontrak / item.pagu) * 100).toFixed(1) + '%' : '-';
+                return `
+                    <tr onclick="renderLocalExplanationByIndex(${originalIdx})" class="hover:bg-red-50/40 cursor-pointer">
+                        <td class="px-4 py-3 font-mono text-[11px]">${item.kode}</td>
+                        <td class="px-4 py-3 font-medium">${item.nama}</td>
+                        <td class="px-4 py-3">${formatRupiahCompact(item.pagu)}</td>
+                        <td class="px-4 py-3">${formatRupiahCompact(item.kontrak)} <span class="text-slate-400">(${pctPagu})</span></td>
+                        <td class="px-4 py-3 text-center">${item.bidders}</td>
+                        <td class="px-4 py-3"><span class="bg-red-100 text-red-700 font-bold px-2.5 py-1 rounded-lg">${(item.riskScore * 100).toFixed(1)}%</span></td>
+                        <td class="px-4 py-3 text-slate-600">${item.reasons}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    }
+};
+
+if (typeof window.updateMLModule === 'function') {
+    window.updateMLModule();
+}
+
+window.exportHighRiskCSV = function() {
+    const records = (window.ProcurePredictState.records || [])
+        .filter(r => r.riskScore >= 0.70)
+        .sort((a, b) => b.riskScore - a.riskScore);
+
+    if (records.length === 0) {
+        alert("Tidak ada paket berisiko tinggi (>= 0.70) untuk diekspor.");
+        return;
+    }
+
+    const exportRows = records.map(r => ({
+        kode_paket: r.kode,
+        nama_paket: r.nama,
+        nilai_pagu: r.pagu,
+        nilai_kontrak: r.kontrak,
+        jumlah_peserta: r.bidders,
+        skor_risiko: r.riskScore.toFixed(3),
+        faktor_pemicu: r.reasons
+    }));
+
+    const csvOut = Papa.unparse(exportRows);
+    const blob = new Blob([csvOut], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", "high_risk_watchlist.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+};
+</script>
